@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.space-build/
+audits/
+*.tsbuildinfo
+*.tsbuildinfo.*
+app.db
+app.db-shm
+app.db-wal
+blobs/
+.DS_Store
+.env
+.env.*
