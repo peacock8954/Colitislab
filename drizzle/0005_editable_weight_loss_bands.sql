@@ -1,0 +1,1 @@
+ALTER TABLE experiments ADD COLUMN weight_bands TEXT NOT NULL DEFAULT '1,5,10,15,20';
