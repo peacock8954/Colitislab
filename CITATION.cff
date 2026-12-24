@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use ColitisLab, please cite it as below."
+title: "ColitisLab: a browser-based planner and disease activity scoring tool for DSS and AOM-DSS mouse colitis experiments"
+type: software
+authors:
+  - family-names: "Mina"
+    given-names: "Pooja Rani"
+    orcid: "https://orcid.org/0000-0003-2471-4967"
+    # affiliation: "[CONFIRM AFFILIATION BEFORE RELEASE]"
+version: "1.0.0"
+# date-released: "[SET TO THE GITHUB RELEASE DATE]"
+# doi: "[ADD ZENODO VERSION DOI AFTER FIRST RELEASE - DO NOT INVENT]"
+repository-code: "https://github.com/peacock8954/colitislab" # repository to be created by the author
+# url: "[ADD PUBLIC WEB URL AFTER DEPLOYMENT]"
+license: MIT
+abstract: >-
+  ColitisLab is a free, browser-based application for planning, recording,
+  analysing and exporting DSS and AOM-DSS mouse colitis experiments: experiment
+  setup with randomisation and blinding, an Excel-like daily sheet with
+  automatic disease activity index (DAI) calculation, mean +/- SEM graphs with
+  significance against Control shown as stars, exact p-values, or both, and
+  export to GraphPad Prism (.pzfx), Excel and CSV.
+keywords:
+  - DSS colitis
+  - AOM-DSS
+  - disease activity index
+  - inflammatory bowel disease
+  - mouse model
+  - GraphPad Prism
