@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ColitisLab — standalone demo / significance check</title>
+<style>
+  :root{--bg:#f4f8f8;--surface:#fff;--text:#12262b;--dim:#5a6e73;--border:#d9e4e6;--accent:#0b5563;--on-accent:#fff}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:960px;margin:0 auto;padding:20px 16px 48px}
+  h1{font-family:Georgia,serif;margin:0 0 4px;font-size:30px} h2{font-family:Georgia,serif;margin:28px 0 8px;font-size:22px}
+  p{line-height:1.55} .dim{color:var(--dim)} .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;margin-top:14px;overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:14px} th,td{border-bottom:1px solid var(--border);padding:6px 8px;text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left} input{width:76px;padding:6px;border:1px solid var(--border);border-radius:8px;font-size:14px;text-align:right}
+  button{background:var(--accent);color:var(--on-accent);border:0;border-radius:9px;padding:10px 16px;font-size:15px;font-weight:600;cursor:pointer;min-height:44px}
+  button.ghost{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  .seg button{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+  .seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+  .verdict{font-size:17px;font-weight:700} footer{margin-top:36px;border-top:1px solid var(--border);padding-top:12px;color:var(--dim);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>ColitisLab — demo / significance check</h1>
+  <p class="dim">Single-file downloadable edition. No installation, no account, nothing is uploaded —
+  everything runs in this browser tab. Created by <strong>Pooja Rani Mina, PhD</strong>. MIT License.</p>
+  <p>This file contains the <strong>DEMO CHECK sample data</strong> (designed values, not real mice):
+  Control / DSS / DSS + Treatment, n = 6 per group, Day 7 endpoint. It is set up so DSS is
+  significantly different from Control (<strong>****</strong>) while DSS + Treatment is
+  <strong>ns</strong> — not significantly different from Control — for both weight loss and DAI.
+  Edit any value and the graphs, stars/ns and p-values update immediately, so you can check
+  exactly how significance vs Control is decided.</p>
+  <p class="dim">Disease activity index: <strong>DAI = (weight score + blood score + stool score) / 3</strong>,
+  each component 0–5. Weight score bands (weight loss %): 0 = &lt;1, 1 = 1–5, 2 = 5–10, 3 = 10–15,
+  4 = 15–20, 5 = &gt;20. Significance in this standalone file: Welch's t-test of each group vs Control.
+  The full ColitisLab app uses one-way ANOVA + Tukey HSD for 3+ groups; on this demo data both give
+  the same stars/ns verdicts. Always confirm final publication analysis in GraphPad Prism or R.</p>
+
+  <div class="row seg" role="group" aria-label="Show significance as">
+    <span><strong>Show significance as:</strong></span>
+    <button type="button" data-mode="stars" aria-pressed="true">Stars</button>
+    <button type="button" data-mode="p" aria-pressed="false">p-value</button>
+    <button type="button" data-mode="both" aria-pressed="false">Both</button>
+  </div>
+
+  <h2>Day 7 endpoint — every group vs Control</h2>
+  <div class="card"><div id="chartLoss"></div><p class="verdict" id="verdictLoss"></p></div>
+  <div class="card"><div id="chartDai"></div><p class="verdict" id="verdictDai"></p></div>
+
+  <h2>Raw per-mouse values (editable)</h2>
+  <div class="card"><table id="rawTable" aria-label="Raw per-mouse endpoint values"></table></div>
+  <div class="row">
+    <button type="button" id="csvBtn">Download raw data (CSV)</button>
+    <button type="button" class="ghost" id="resetBtn">Reset demo values</button>
+  </div>
+
+  <h2>How significance is decided</h2>
+  <p>One value per mouse at the endpoint (Day 7 weight loss %, DAI). Each group is summarised as
+  mean ± SEM with n = mice. Every group is compared <strong>against Control only</strong>:
+  p &lt; 0.05 is significant (* p&lt;0.05, ** p&lt;0.01, *** p&lt;0.001, **** p&lt;0.0001);
+  p ≥ 0.05 reads <strong>ns</strong> — not significant. A non-significant group is always labelled
+  ns, never with stars or hashes.</p>
+
+  <footer>
+    ColitisLab standalone demo/check edition, v1.0.0 (prepared 24 December 2026).
+    Full application: experiment setup, Daily Sheet, Graphs &amp; Stats and Prism (.pzfx) / Excel export —
+    see the ColitisLab repository README. Sample data only; always follow your approved animal protocol.
+  </footer>
+</main>
+<script>
+"use strict";
+/* DEMO CHECK designed sample values (not real mice), Day 7 endpoint. */
+var DEMO = [
+  { name: "Control", color: "#7c6aae", loss: [-2.45,-2.02,-2.37,-1.0,-2.88,-1.53],
+    stool: [0,0,1,0,0,1], blood: [0,0,0,0,0,0] },
+  { name: "DSS", color: "#2a9db3", loss: [10.68,12.56,9.39,11.88,13.33,10.15],
+    stool: [4,5,4,4,5,4], blood: [4,4,3,5,4,3] },
+  { name: "DSS + Treatment", color: "#e08a4c", loss: [-1.99,-0.96,-2.54,0.0,-1.46,-0.5],
+    stool: [1,1,0,2,1,1], blood: [0,1,0,1,0,0] }
+];
+var state = JSON.parse(JSON.stringify(DEMO));
+var mode = "stars";
+
+function weightScore(lossPct){
+  var bands = [1,5,10,15,20];
+  for (var i = 0; i < bands.length; i++) if (lossPct < bands[i]) return i;
+  return 5;
+}
+function daiOf(g, i){ return (weightScore(g.loss[i]) + g.stool[i] + g.blood[i]) / 3; }
+function mean(a){ return a.reduce(function(s,v){return s+v;},0) / a.length; }
+function sem(a){
+  if (a.length < 2) return 0;
+  var m = mean(a);
+  var v = a.reduce(function(s,x){return s+(x-m)*(x-m);},0) / (a.length-1);
+  return Math.sqrt(v) / Math.sqrt(a.length);
+}
+/* Regularized incomplete beta (continued fraction) -> Student t CDF. */
+function betacf(a,b,x){
+  var MAXIT=200, EPS=3e-14, FPMIN=1e-300, qab=a+b, qap=a+1, qam=a-1;
+  var c=1, d=1-qab*x/qap; if (Math.abs(d)<FPMIN) d=FPMIN; d=1/d; var h=d;
+  for (var m=1;m<=MAXIT;m++){
+    var m2=2*m;
+    var aa=m*(b-m)*x/((qam+m2)*(a+m2));
+    d=1+aa*d; if (Math.abs(d)<FPMIN) d=FPMIN;
+    c=1+aa/c; if (Math.abs(c)<FPMIN) c=FPMIN;
+    d=1/d; h*=d*c;
+    aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));
+    d=1+aa*d; if (Math.abs(d)<FPMIN) d=FPMIN;
+    c=1+aa/c; if (Math.abs(c)<FPMIN) c=FPMIN;
+    d=1/d; var del=d*c; h*=del;
+    if (Math.abs(del-1)<EPS) break;
+  }
+  return h;
+}
+function betainc(a,b,x){
+  if (x<=0) return 0; if (x>=1) return 1;
+  var bt=Math.exp(lgamma(a+b)-lgamma(a)-lgamma(b)+a*Math.log(x)+b*Math.log(1-x));
+  if (x<(a+1)/(a+b+2)) return bt*betacf(a,b,x)/a;
+  return 1-bt*betacf(b,a,1-x)/b;
+}
+function lgamma(x){
+  var c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.001208650973866179,-0.000005395239384953];
+  var y=x, tmp=x+5.5; tmp-=(x+0.5)*Math.log(tmp);
+  var ser=1.000000000190015;
+  for (var j=0;j<6;j++){ y+=1; ser+=c[j]/y; }
+  return -tmp+Math.log(2.5066282746310005*ser/x);
+}
+function welchP(a,b){
+  var ma=mean(a), mb=mean(b), na=a.length, nb=b.length;
+  var va=a.reduce(function(s,x){return s+(x-ma)*(x-ma);},0)/(na-1);
+  var vb=b.reduce(function(s,x){return s+(x-mb)*(x-mb);},0)/(nb-1);
+  var se2=va/na+vb/nb;
+  if (se2===0) return ma===mb?1:0;
+  var t=(ma-mb)/Math.sqrt(se2);
+  var df=se2*se2/((va/na)*(va/na)/(na-1)+(vb/nb)*(vb/nb)/(nb-1));
+  var x=df/(df+t*t);
+  return betainc(df/2,0.5,x); /* two-sided */
+}
+function stars(p){ return p<0.0001?"****":p<0.001?"***":p<0.01?"**":p<0.05?"*":"ns"; }
+function fmtP(p){ return p<0.0001?p.toExponential(2):p.toFixed(4); }
+function sigLabel(p){
+  if (mode==="p") return "p="+fmtP(p)+(p>=0.05?" (ns)":"");
+  if (mode==="both") return stars(p)+"  p="+fmtP(p);
+  return stars(p);
+}
+function values(g, metric){
+  return g.loss.map(function(_,i){ return metric==="loss"?g.loss[i]:daiOf(g,i); });
+}
+function chart(metric, title, unit){
+  var W=720,H=360,padL=64,padR=16,padT=54,padB=64;
+  var groups=state.map(function(g){
+    var v=values(g,metric);
+    return {name:g.name,color:g.color,v:v,m:mean(v),s:sem(v)};
+  });
+  var lo=Math.min(0,Math.min.apply(null,groups.map(function(g){return Math.min.apply(null,g.v);})));
+  var hi=Math.max.apply(null,groups.map(function(g){return Math.max.apply(null,g.v);}));
+  var span=(hi-lo)||1; lo-=span*0.12; hi+=span*0.30;
+  function X(i){ return padL+(W-padL-padR)*(i+0.5)/groups.length; }
+  function Y(v){ return padT+(H-padT-padB)*(hi-v)/(hi-lo); }
+  var bw=Math.min(110,(W-padL-padR)/groups.length*0.52);
+  var out='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="'+title+' bar graph, mean plus minus SEM, significance vs Control">';
+  out+='<text x="'+padL+'" y="26" font-size="19" font-weight="700" fill="#12262b">'+title+'</text>';
+  out+='<line x1="'+padL+'" y1="'+Y(0)+'" x2="'+(W-padR)+'" y2="'+Y(0)+'" stroke="#5a6e73" stroke-width="1.5"/>';
+  out+='<text x="'+(padL-8)+'" y="'+(Y(0)+4)+'" font-size="12" text-anchor="end" fill="#5a6e73">0</text>';
+  out+='<text x="'+(padL-8)+'" y="'+(Y(hi-span*0.30)+4)+'" font-size="12" text-anchor="end" fill="#5a6e73">'+(hi-span*0.30).toFixed(metric==="loss"?0:1)+'</text>';
+  groups.forEach(function(g,i){
+    var x=X(i), top=Y(Math.max(g.m,0)), bot=Y(Math.min(g.m,0));
+    out+='<rect x="'+(x-bw/2)+'" y="'+top+'" width="'+bw+'" height="'+Math.max(bot-top,1)+'" fill="'+g.color+'" opacity="0.85"/>';
+    out+='<line x1="'+x+'" y1="'+Y(g.m-g.s)+'" x2="'+x+'" y2="'+Y(g.m+g.s)+'" stroke="#12262b" stroke-width="2"/>';
+    out+='<line x1="'+(x-12)+'" y1="'+Y(g.m+g.s)+'" x2="'+(x+12)+'" y2="'+Y(g.m+g.s)+'" stroke="#12262b" stroke-width="2"/>';
+    g.v.forEach(function(v,j){
+      var dx=(j-(g.v.length-1)/2)*13;
+      out+='<circle cx="'+(x+dx)+'" cy="'+Y(v)+'" r="4.5" fill="#fff" stroke="#12262b" stroke-width="1.6"/>';
+    });
+    out+='<text x="'+x+'" y="'+(H-38)+'" font-size="14" font-weight="600" text-anchor="middle" fill="#12262b">'+g.name+'</text>';
+    out+='<text x="'+x+'" y="'+(H-18)+'" font-size="12.5" text-anchor="middle" fill="#5a6e73">'+g.m.toFixed(2)+' ± '+g.s.toFixed(2)+' '+unit+', n='+g.v.length+'</text>';
+    if (i>0){
+      var p=welchP(g.v,groups[0].v);
+      var yTop=Math.min(Y(g.m+g.s),Y(groups[0].m+groups[0].s))-26-(i-1)*24;
+      out+='<path d="M '+X(0)+' '+(yTop+8)+' L '+X(0)+' '+yTop+' L '+x+' '+yTop+' L '+x+' '+(yTop+8)+'" fill="none" stroke="#12262b" stroke-width="1.6"/>';
+      out+='<text x="'+((X(0)+x)/2)+'" y="'+(yTop-6)+'" font-size="17" font-weight="800" text-anchor="middle" fill="#12262b">'+sigLabel(p)+'</text>';
+    }
+  });
+  out+='</svg>';
+  return out;
+}
+function verdict(metric, label, unit){
+  var ctrl=values(state[0],metric);
+  var parts=state.map(function(g,i){
+    var v=values(g,metric);
+    var base=g.name+" "+mean(v).toFixed(2)+" ± "+sem(v).toFixed(2)+" "+unit;
+    if (i===0) return base+" (Control)";
+    var p=welchP(v,ctrl);
+    return base+" — "+sigLabel(p)+" vs Control"+(p>=0.05?" (not significant)":" (significant)");
+  });
+  return label+": "+parts.join(" · ");
+}
+function render(){
+  document.getElementById("chartLoss").innerHTML=chart("loss","Weight loss at Day 7 (%)","%");
+  document.getElementById("chartDai").innerHTML=chart("dai","Disease activity index (DAI) at Day 7","");
+  document.getElementById("verdictLoss").textContent=verdict("loss","Weight loss","%");
+  document.getElementById("verdictDai").textContent=verdict("dai","DAI","");
+  var t=document.getElementById("rawTable");
+  var html="<tr><th>Mouse</th><th>Group</th><th>Weight loss % (Day 7)</th><th>Weight score</th><th>Stool 0–5</th><th>Blood 0–5</th><th>DAI</th></tr>";
+  state.forEach(function(g,gi){
+    g.loss.forEach(function(_,i){
+      html+="<tr><td>"+g.name+"-"+(i+1)+"</td><td style='text-align:left'>"+g.name+"</td>"
+        +"<td><input aria-label='"+g.name+" mouse "+(i+1)+" weight loss percent' type='number' step='0.1' value='"+g.loss[i]+"' data-g='"+gi+"' data-i='"+i+"' data-f='loss'></td>"
+        +"<td>"+weightScore(g.loss[i])+"</td>"
+        +"<td><input aria-label='"+g.name+" mouse "+(i+1)+" stool score' type='number' min='0' max='5' step='1' value='"+g.stool[i]+"' data-g='"+gi+"' data-i='"+i+"' data-f='stool'></td>"
+        +"<td><input aria-label='"+g.name+" mouse "+(i+1)+" blood score' type='number' min='0' max='5' step='1' value='"+g.blood[i]+"' data-g='"+gi+"' data-i='"+i+"' data-f='blood'></td>"
+        +"<td><strong>"+daiOf(g,i).toFixed(2)+"</strong></td></tr>";
+    });
+  });
+  t.innerHTML=html;
+  t.querySelectorAll("input").forEach(function(inp){
+    inp.addEventListener("change",function(){
+      var v=parseFloat(inp.value);
+      if (!isNaN(v)) state[+inp.dataset.g][inp.dataset.f][+inp.dataset.i]=v;
+      render();
+    });
+  });
+}
+if (typeof document !== "undefined") {
+  document.querySelectorAll("[data-mode]").forEach(function(b){
+    b.addEventListener("click",function(){
+      mode=b.dataset.mode;
+      document.querySelectorAll("[data-mode]").forEach(function(x){
+        x.setAttribute("aria-pressed", x===b?"true":"false");
+      });
+      render();
+    });
+  });
+  document.getElementById("resetBtn").addEventListener("click",function(){
+    state=JSON.parse(JSON.stringify(DEMO)); render();
+  });
+  document.getElementById("csvBtn").addEventListener("click",function(){
+    var rows=[["mouse","group","day7_weight_loss_pct","weight_score","stool_score","blood_score","dai"]];
+    state.forEach(function(g){
+      g.loss.forEach(function(_,i){
+        rows.push([g.name+"-"+(i+1),g.name,g.loss[i],weightScore(g.loss[i]),g.stool[i],g.blood[i],daiOf(g,i).toFixed(4)]);
+      });
+    });
+    var blob=new Blob([rows.map(function(r){return r.join(",");}).join("\n")],{type:"text/csv"});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob); a.download="ColitisLab_demo_raw_data.csv"; a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  render();
+}
+</script>
+</body>
+</html>
